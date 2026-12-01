@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>혼자 달리기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 코치처럼 짧고 단호하게. 달리는 중에도 한눈에.
+   IDEA: 육상 트랙 — 붉은 우레탄 트랙과 흰 레인 라인.
+   PICTURE: 트랙 링 모양의 큰 타이머, 구간(달리기/걷기)이 레인처럼 링 위에 칠해짐.
+   COLOUR and TYPE: 트랙 레드 #d9472b, 흰 라인, 잉크 #1a1412 / 밤엔 #15100e. 숫자 Barlow Condensed, 글 Noto Sans KR.
+   LAYOUT: 상단 탭, 첫 화면은 타이머 링 + 큰 버튼, 기록·프로그램은 아래 탭. 모바일 우선 한 컬럼. */
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f6,#15100e);--ink:light-dark(#1a1412,#f5efec);--mut:light-dark(#6d625d,#ad9f99);--red:#d9472b;--red2:light-dark(#f6ddd5,#3a1d16);--walk:light-dark(#2f6f8f,#6fb3d4);--line:light-dark(#e6ddd8,#332824);--card:light-dark(#fff,#1e1714)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Barlow Condensed","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--red);color:#fff;padding:14px max(5vw,16px) 0}
+header h1{margin:0 0 10px;font-size:20px;font-weight:900;letter-spacing:-.02em}
+nav{display:flex;gap:4px}
+nav button{flex:1;background:none;border:0;color:#ffffffbb;font:700 15px "Noto Sans KR",sans-serif;padding:12px 4px 14px;border-bottom:3px solid transparent;cursor:pointer;min-height:44px}
+nav button[aria-selected=true]{color:#fff;border-bottom-color:#fff}
+main{max-width:640px;margin:0 auto;padding:20px max(4vw,16px) 48px}
+section[hidden]{display:none}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.modes button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:10px 12px;text-align:left;font:inherit;cursor:pointer;min-height:64px}
+.modes button b{display:block;font-size:15px}.modes button span{font-size:13px;color:var(--mut)}
+.modes button[aria-pressed=true]{border-color:var(--red);background:var(--red2)}
+.ring{position:relative;width:min(84vw,360px);aspect-ratio:1;margin:4px auto 8px}
+.ring svg{position:absolute;inset:0;width:100%;height:100%}
+.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.phase{font-weight:900;font-size:22px;color:var(--red)}
+.phase.walk{color:var(--walk)}
+.big{font-size:clamp(64px,22vw,96px);line-height:1;font-weight:700}
+.sub{color:var(--mut);font-size:14px}
+.live{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;margin:4px 0}
+.live b{display:block;font-size:30px;line-height:1.1}.live span{font-size:12px;color:var(--mut)}
+.gps{text-align:center;font-size:13px;color:var(--walk);min-height:20px}.gps.bad{color:var(--red)}
+.rt{width:72px;height:72px;background:var(--red2);border-radius:10px}.rt.big{width:140px;height:140px;display:block;margin:12px auto 0}
+.rtw{grid-column:1;margin-top:6px}
+.ctrl{display:flex;gap:10px;justify-content:center;margin:14px 0 6px}
+.btn{border:0;border-radius:999px;font:700 17px "Noto Sans KR",sans-serif;padding:0 28px;min-height:56px;cursor:pointer}
+.go{background:var(--red);color:#fff;min-width:160px}
+.ghost{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.btn:focus-visible,.modes button:focus-visible,nav button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--walk);outline-offset:2px}
+.next{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:14px;color:var(--mut)}
+.opts{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;font-size:14px;color:var(--mut);margin-top:8px}
+.opts label{display:flex;gap:6px;align-items:center;min-height:44px}
+.opts input{width:20px;height:20px;accent-color:var(--red)}
+.sheet{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.sheet[hidden]{display:none}
+.sheet>div{background:var(--bg);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:22px max(5vw,18px) 28px}
+.sheet h2{margin:0 0 4px;font-size:22px}
+.f{display:grid;gap:6px;margin:14px 0}
+.f label{font-size:14px;font-weight:700}
+input[type=number],input[type=text],input[type=date]{font:16px "Noto Sans KR",sans-serif;padding:12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);width:100%;min-height:48px}
+.feel{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.feel button{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;min-height:48px;font:500 15px "Noto Sans KR",sans-serif;cursor:pointer}
+.feel button[aria-pressed=true]{border-color:var(--red);background:var(--red2)}
+.row2{display:flex;gap:10px;margin-top:18px}.row2 .btn{flex:1}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:22px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-size:34px;line-height:1.1}.stat span{font-size:13px;color:var(--mut)}
+h3{font-size:17px;margin:22px 0 10px}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:4.5em 1fr 3.5em;gap:8px;align-items:center;font-size:13px;color:var(--mut)}
+.bar i{display:block;height:14px;border-radius:7px;background:var(--red);min-width:2px}
+.bar em{font-style:normal;text-align:right;white-space:nowrap}
+.log{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.log li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+.log .t{font-weight:700}.log .m{font-size:13px;color:var(--mut)}.log .r{text-align:right;white-space:nowrap}
+.log button{grid-column:2;justify-self:end;background:none;border:0;color:var(--mut);font-size:13px;cursor:pointer;min-height:32px;text-decoration:underline}
+.empty{color:var(--mut);font-size:15px;padding:18px;border:2px dashed var(--line);border-radius:12px;text-align:center}
+.weeks{display:grid;gap:10px}
+.wk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.wk h4{margin:0;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+.wk p{margin:2px 0 10px;font-size:14px;color:var(--mut)}
+.days{display:flex;gap:8px}
+.days button{flex:1;min-height:44px;border-radius:10px;border:2px solid var(--line);background:none;color:var(--ink);font:700 14px "Noto Sans KR",sans-serif;cursor:pointer}
+.days button.done{background:var(--red);border-color:var(--red);color:#fff}
+.note{font-size:13px;color:var(--mut);margin-top:18px;line-height:1.6}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;z-index:10}
+.toast[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){#arc{transition:stroke-dashoffset .4s linear}}
+</style>
+</head>
+<body>
+<header>
+  <h1>혼자 달리기</h1>
+  <nav role="tablist">
+    <button role="tab" id="t-run" aria-selected="true">달리기</button>
+    <button role="tab" id="t-log" aria-selected="false">기록</button>
+    <button role="tab" id="t-plan" aria-selected="false">8주 프로그램</button>
+  </nav>
+</header>
+<main>
+  <section id="p-run">
+    <div class="modes">
+      <button id="m-plan" aria-pressed="true"><b>오늘의 프로그램</b><span id="m-plan-s">1주차 1일</span></button>
+      <button id="m-free" aria-pressed="false"><b>자유 달리기</b><span>스톱워치 + 5분 안내</span></button>
+    </div>
+    <div class="ring">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="88" fill="none" stroke="var(--line)" stroke-width="14"/>
+        <g id="segs"></g>
+        <circle cx="100" cy="100" r="88" fill="none" stroke="#fff" stroke-width="1.2" stroke-dasharray="3 5" opacity=".7"/>
+        <circle id="arc" cx="100" cy="100" r="70" fill="none" stroke="var(--red)" stroke-width="5" stroke-linecap="round" transform="rotate(-90 100 100)"/>
+      </svg>
+      <div class="in">
+        <div class="phase" id="phase">준비</div>
+        <div class="big num" id="clock">00:00</div>
+        <div class="sub" id="sub">구간 남은 시간</div>
+        <div class="sub num" id="total">전체 00:00</div>
+      </div>
+    </div>
+    <div class="live">
+      <div><b class="num" id="l-km">0.00</b><span>거리 km</span></div>
+      <div><b class="num" id="l-pace">--:--</b><span>현재 페이스</span></div>
+      <div><b class="num" id="l-avg">--:--</b><span>평균 페이스</span></div>
+    </div>
+    <div class="gps" id="gps">GPS는 시작을 누르면 켜져요</div>
+    <div class="ctrl">
+      <button class="btn go" id="go">시작</button>
+      <button class="btn ghost" id="end" hidden>끝내기</button>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="o-voice" checked>음성 안내</label>
+      <label><input type="checkbox" id="o-vib" checked>진동</label>
+    </div>
+    <div class="next" id="next">워밍업 걷기 5분으로 시작해요.</div>
+    <p class="note">처음 시작할 때 브라우저가 위치 권한을 물어보면 <b>허용</b>을 눌러 주세요. 웹앱이라 <b>화면이 꺼지면 GPS 기록이 멈춰요</b>. 달리는 동안 화면을 켜 두세요(앱이 화면 꺼짐을 막도록 시도해요). 실내나 트레드밀에서는 GPS가 안 잡히니, 끝난 뒤 거리를 직접 고쳐 적으면 돼요. 1km마다 거리와 평균 페이스를 음성으로 알려 드려요.</p>
+  </section>
+
+  <section id="p-log" hidden>
+    <div class="stats" id="stats"></div>
+    <h3>최근 8주 달린 시간</h3>
+    <div class="bars" id="bars"></div>
+    <h3>달리기 기록</h3>
+    <ul class="log" id="log"></ul>
+    <div class="row2"><button class="btn ghost" id="add">기록 직접 추가</button></div>
+  </section>
+
+  <section id="p-plan" hidden>
+    <p style="margin-top:0">달리기 1분부터 시작해서 8주 뒤 <b>30분 쉬지 않고 달리기</b>가 목표예요. 일주일에 3번, 하루 걸러 뛰세요. 매번 5분 걷기로 시작하고 5분 걷기로 마무리해요. 힘들면 그 주를 한 번 더 반복해도 괜찮아요.</p>
+    <div class="weeks" id="weeks"></div>
+  </section>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="sh-t">
+    <h2 id="sh-t">수고했어요!</h2>
+    <div class="sub" id="sh-s"></div>
+    <div id="sh-route"></div>
+    <div class="f" id="f-date-w" hidden><label for="f-date">날짜</label><input type="date" id="f-date"></div>
+    <div class="f" id="f-min-w" hidden><label for="f-min">달린 시간(분)</label><input type="number" id="f-min" inputmode="decimal" min="1" step="1"></div>
+    <div class="f"><label for="f-km">거리(km, 선택)</label><input type="number" id="f-km" inputmode="decimal" min="0" step="0.01" placeholder="예: 3.2"></div>
+    <div class="f"><label>컨디션</label><div class="feel" id="feel"><button data-v="1" aria-pressed="false">가뿐</button><button data-v="2" aria-pressed="true">적당</button><button data-v="3" aria-pressed="false">힘듦</button></div></div>
+    <div class="f"><label for="f-memo">메모(선택)</label><input type="text" id="f-memo" maxlength="80" placeholder="예: 한강, 바람 많이 붐"></div>
+    <div class="row2"><button class="btn ghost" id="sh-x">기록 안 함</button><button class="btn go" id="sh-ok">저장</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script id="st" type="application/json" data-own>{"runs":[],"done":[]}</script>
+<script data-own>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S; try{S=JSON.parse($('st').textContent)}catch(e){S={runs:[],done:[]}}
+try{const L=JSON.parse(localStorage.getItem('honja-run')||'null');if(L&&L.runs&&L.runs.length>S.runs.length)S=L}catch(e){}
+S.runs=S.runs||[];S.done=S.done||[];
+
+const PLAN=[[1,2,8],[2,2,6],[3,2,5],[5,2,4],[8,2,3],[10,2,3],[15,2,2],[30,0,1]];
+const segsFor=(w)=>{const [r,k,n]=PLAN[w-1];const a=[{k:'warm',s:300}];for(let i=0;i<n;i++){a.push({k:'run',s:r*60});if(k&&i<n-1)a.push({k:'walk',s:k*60})}a.push({k:'cool',s:300});return a};
+const label={warm:'워밍업 걷기',run:'달리기',walk:'걷기',cool:'마무리 걷기'};
+const nextPlan=()=>{for(let w=1;w<=8;w++)for(let d=1;d<=3;d++)if(!S.done.includes(w+'-'+d))return [w,d];return [8,3]};
+const fmt=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(x).padStart(2,'0')};
+const kor=s=>{const m=Math.floor(s/60),x=Math.round(s%60);return (m?m+'분 ':'')+(x?x+'초':'')||'0초'};
+
+let mode='plan', pick=nextPlan(), segs=segsFor(pick[0]), run=null, tick=null, wake=null, feel=2, manual=false;
+
+function save(){
+  try{localStorage.setItem('honja-run',JSON.stringify(S))}catch(e){toast('이 브라우저에서는 기록 저장이 안 돼요')}
+}
+// GPS
+let watch=null;
+const hav=(a,b)=>{const R=6371000,r=x=>x*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+function gpsMsg(t,bad){const el=$('gps');el.textContent=t;el.className='gps'+(bad?' bad':'')}
+function gpsStart(){
+  if(!navigator.geolocation){gpsMsg('이 브라우저는 GPS를 지원하지 않아요',1);return}
+  gpsMsg('GPS 신호 찾는 중…');
+  watch=navigator.geolocation.watchPosition(onPos,err=>{gpsMsg(err.code===1?'위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요':'GPS 신호가 약해요',1)},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+}
+function gpsStop(){if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null}}
+function onPos(p){
+  if(!run)return;const c=p.coords,pt=[c.latitude,c.longitude],t=p.timestamp||Date.now();
+  if(c.accuracy>35){gpsMsg(`GPS 정확도 낮음 (±${Math.round(c.accuracy)}m)`,1);return}
+  gpsMsg(`GPS 연결됨 · ±${Math.round(c.accuracy)}m`);
+  if(run.paused){run.lp=null;return}
+  if(!run.lp){run.lp={pt,t};run.pts.push(pt);return}
+  const d=hav(run.lp.pt,pt),dt=(t-run.lp.t)/1000;
+  if(d<3)return; if(dt>0&&d/dt>9)return;
+  run.dist+=d;run.lp={pt,t};run.pts.push(pt);run.hist.push([elapsed(),run.dist]);
+  const k=Math.floor(run.dist/1000);
+  if(k>run.km){run.km=k;const e=elapsed();say(`${k}킬로미터. 평균 페이스 ${kor(e/k)}`);vib([150,80,150])}
+}
+function livePace(){if(!run||run.hist.length<2)return null;const now=elapsed();let i=run.hist.length-1;while(i>0&&now-run.hist[i-1][0]<45)i--;const a=run.hist[Math.max(0,i-1)],b=run.hist[run.hist.length-1];const dd=b[1]-a[1],tt=b[0]-a[0];return dd>15?tt/dd*1000:null}
+function slim(pts){const step=Math.max(1,Math.ceil(pts.length/300));return pts.filter((p,i)=>i%step===0||i===pts.length-1).map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)])}
+function routeSvg(pts,cls){if(!pts||pts.length<2)return '';const la=pts.map(p=>p[0]),lo=pts.map(p=>p[1]);const k=Math.cos((Math.min(...la)+Math.max(...la))/2*Math.PI/180);
+  const x0=Math.min(...lo)*k,y1=Math.max(...la),w=Math.max(1e-6,Math.max(...lo)*k-x0),h=Math.max(1e-6,y1-Math.min(...la)),s=Math.min(90/w,90/h);
+  const P=pts.map(p=>[5+(p[1]*k-x0)*s+(90-w*s)/2,5+(y1-p[0])*s+(90-h*s)/2]);
+  return `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true"><polyline points="${P.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="none" stroke="var(--red)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${P[0][0].toFixed(1)}" cy="${P[0][1].toFixed(1)}" r="4" fill="var(--walk)"/><circle cx="${P[P.length-1][0].toFixed(1)}" cy="${P[P.length-1][1].toFixed(1)}" r="4" fill="var(--ink)"/></svg>`}
+function liveStats(){const e=elapsed(),km=run?run.dist/1000:0,lp=livePace();
+  $('l-km').textContent=km.toFixed(2);$('l-pace').textContent=lp&&lp<1800?fmt(lp):'--:--';$('l-avg').textContent=km>0.05?fmt(e/km):'--:--'}
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2200)}
+
+// sound, voice, vibration
+let ac=null;
+function beep(n=1){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;o.connect(g);g.connect(ac.destination);const t=ac.currentTime+i*.25;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.start(t);o.stop(t+.2)}}catch(e){}}
+function say(t){if(!$('o-voice').checked||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
+function vib(p){if($('o-vib').checked&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
+async function keepAwake(on){try{if(on&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen')}else if(wake){await wake.release();wake=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(run&&!run.paused&&document.visibilityState==='visible')keepAwake(true)});
+
+// ring
+function drawSegs(){
+  const g=$('segs'),C=2*Math.PI*88;
+  if(mode==='free'){g.innerHTML=`<circle cx="100" cy="100" r="88" fill="none" stroke="var(--red)" stroke-width="14" opacity=".9" transform="rotate(-90 100 100)"/>`;return}
+  const tot=segs.reduce((a,b)=>a+b.s,0);let off=0;
+  g.innerHTML=segs.map(x=>{const len=x.s/tot*C,gap=Math.min(1.5,len*.2);const col=x.k==='run'?'var(--red)':'var(--walk)';const op=x.k==='run'?1:.55;const el=`<circle cx="100" cy="100" r="88" fill="none" stroke="${col}" opacity="${op}" stroke-width="14" stroke-dasharray="${Math.max(0,len-gap)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)"/>`;off+=len;return el}).join('');
+}
+function elapsed(){if(!run)return 0;return (run.acc+(run.paused?0:Date.now()-run.at))/1000}
+function where(e){let c=0;for(let i=0;i<segs.length;i++){if(e<c+segs[i].s)return {i,left:c+segs[i].s-e,in:e-c};c+=segs[i].s}return {i:segs.length,left:0}}
+function render(){
+  const e=elapsed(),C=2*Math.PI*70;liveStats();
+  $('arc').setAttribute('stroke-dasharray',C);
+  if(mode==='free'){
+    $('phase').textContent=run?(run.paused?'일시정지':'달리는 중'):'자유 달리기';$('phase').className='phase';
+    $('clock').textContent=fmt(e);$('sub').textContent='달린 시간';$('total').textContent='';
+    $('arc').setAttribute('stroke-dashoffset',C*(1-(e%300)/300));
+    if(run&&!run.paused){const k=Math.floor(e/300);if(k>run.last){run.last=k;say(kor(k*300)+' 달렸어요. 좋아요!');vib(200)}}
+    $('next').textContent=run?'5분마다 음성으로 알려드려요.':'시작을 누르면 스톱워치가 돌아가요.';
+    return;
+  }
+  const tot=segs.reduce((a,b)=>a+b.s,0),w=where(e);
+  if(run&&!run.paused&&w.i!==run.last){
+    run.last=w.i;
+    if(w.i>=segs.length){finish(true);return}
+    const s=segs[w.i],nx=segs[w.i+1];
+    say(label[s.k]+' '+kor(s.s)+(s.k==='run'?'. 시작!':'.')+(s.k==='cool'?' 오늘도 해냈어요.':''));
+    beep(s.k==='run'?2:1);vib(s.k==='run'?[200,100,200]:300);
+  }
+  const s=segs[Math.min(w.i,segs.length-1)];
+  $('phase').textContent=run?(run.paused?'일시정지':label[s.k]):'오늘의 프로그램';
+  $('phase').className='phase'+(s.k!=='run'?' walk':'');
+  $('clock').textContent=fmt(run?w.left:segs[0].s);
+  $('sub').textContent=run?'구간 남은 시간':`${pick[0]}주차 ${pick[1]}일 · 총 ${Math.round(tot/60)}분`;
+  $('total').textContent='전체 '+fmt(e)+' / '+fmt(tot);
+  $('arc').setAttribute('stroke-dashoffset',C*(1-(run?w.in/s.s:0)));
+  const rn=segs.filter(x=>x.k==='run').length,ri=segs.slice(0,w.i+1).filter(x=>x.k==='run').length;
+  const nx=segs[w.i+1];
+  $('next').textContent=!run?`워밍업 5분 → 달리기 ${PLAN[pick[0]-1][0]}분${PLAN[pick[0]-1][1]?` / 걷기 ${PLAN[pick[0]-1][1]}분`:''} × ${PLAN[pick[0]-1][2]}회 → 마무리 5분`:
+    `달리기 ${ri}/${rn}회차`+(nx?` · 다음: ${label[nx.k]} ${kor(nx.s)}`:' · 마지막 구간');
+}
+
+function setMode(m){if(run)return;mode=m;$('m-plan').setAttribute('aria-pressed',m==='plan');$('m-free').setAttribute('aria-pressed',m==='free');drawSegs();render()}
+function start(){
+  if(!run){run={at:Date.now(),acc:0,paused:false,last:mode==='free'?0:-1,dist:0,km:0,pts:[],hist:[[0,0]],lp:null};$('end').hidden=false;gpsStart();
+    say(mode==='free'?'자유 달리기를 시작해요.':`${pick[0]}주차 ${pick[1]}일 훈련을 시작해요.`);beep(1);
+  }else if(run.paused){run.at=Date.now();run.paused=false;say('다시 시작')}
+  else{run.acc+=Date.now()-run.at;run.paused=true;say('일시정지')}
+  $('go').textContent=run.paused?'계속':'일시정지';keepAwake(!run.paused);
+  clearInterval(tick);tick=setInterval(render,250);render();
+}
+let pend=null;
+function finish(auto){
+  if(!run)return;const e=elapsed();clearInterval(tick);keepAwake(false);
+  if(auto){say('훈련 완료! 정말 잘했어요.');beep(3);vib([300,100,300,100,300])}
+  gpsStop();
+  pend={sec:Math.round(e),type:mode,plan:mode==='plan'?pick.join('-'):null,full:!!auto,km:run.dist>=50?Math.round(run.dist/10)/100:0,route:run.pts.length>1?slim(run.pts):null};
+  run=null;gpsMsg('GPS는 시작을 누르면 켜져요');$('go').textContent='시작';$('end').hidden=true;
+  if(e<30){pend=null;render();toast('30초 미만은 저장하지 않아요');return}
+  openSheet(false);render();
+}
+function openSheet(isManual){
+  manual=isManual;$('f-date-w').hidden=$('f-min-w').hidden=!isManual;
+  $('sh-t').textContent=isManual?'기록 추가':'수고했어요!';
+  $('sh-s').textContent=isManual?'시계나 다른 앱으로 잰 기록을 적어 두세요.':`${fmt(pend.sec)} 동안 움직였어요`+(pend.plan?` · ${pend.plan.replace('-','주차 ')}일${pend.full?' 완료':''}`:'');
+  $('f-km').value=!isManual&&pend.km?pend.km:'';$('sh-route').innerHTML=!isManual&&pend.route?routeSvg(pend.route,'rt big'):'';$('f-memo').value='';$('f-min').value='';$('f-date').value=new Date().toLocaleDateString('sv');setFeel(2);
+  $('sheet').hidden=false;setTimeout(()=>$(isManual?'f-min':'f-km').focus(),50);
+}
+function setFeel(v){feel=v;document.querySelectorAll('#feel button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===v))}
+function commit(){
+  const km=parseFloat($('f-km').value);let r;
+  if(manual){const min=parseFloat($('f-min').value);if(!(min>0)){toast('달린 시간을 적어 주세요');return}
+    r={id:Date.now(),d:$('f-date').value||new Date().toLocaleDateString('sv'),sec:Math.round(min*60),type:'manual'}}
+  else{r={id:Date.now(),d:new Date().toLocaleDateString('sv'),sec:pend.sec,type:pend.type,plan:pend.plan};if(pend.route)r.route=pend.route}
+  if(km>0)r.km=Math.round(km*100)/100;r.feel=feel;const m=$('f-memo').value.trim();if(m)r.memo=m;
+  S.runs.push(r);
+  if(!manual&&pend.plan&&pend.full&&!S.done.includes(pend.plan)){S.done.push(pend.plan);pick=nextPlan();segs=segsFor(pick[0])}
+  pend=null;$('sheet').hidden=true;save();renderAll();toast('저장했어요');
+}
+
+// records
+function weekStart(d){const x=new Date(d+'T00:00:00');const day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);return x}
+function renderLog(){
+  const R=[...S.runs].sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);
+  const tsec=R.reduce((a,b)=>a+b.sec,0),tkm=R.reduce((a,b)=>a+(b.km||0),0);
+  const ws=weekStart(new Date().toLocaleDateString('sv')).getTime();
+  const wsec=R.filter(r=>weekStart(r.d).getTime()===ws).reduce((a,b)=>a+b.sec,0);
+  $('stats').innerHTML=[[R.length+'회','총 달리기'],[tkm.toFixed(1)+'km','총 거리(입력한 기록)'],[Math.round(tsec/60)+'분','총 시간'],[Math.round(wsec/60)+'분','이번 주']].map(([a,b])=>`<div class="stat"><b class="num">${a}</b><span>${b}</span></div>`).join('');
+  const wk=[];for(let i=7;i>=0;i--){const d=new Date(ws);d.setDate(d.getDate()-i*7);wk.push({t:d.getTime(),l:(d.getMonth()+1)+'/'+d.getDate(),s:0})}
+  R.forEach(r=>{const t=weekStart(r.d).getTime();const w=wk.find(x=>x.t===t);if(w)w.s+=r.sec});
+  const mx=Math.max(1,...wk.map(w=>w.s));
+  $('bars').innerHTML=wk.map(w=>`<div class="bar"><span class="num">${w.l} 주</span><span><i style="width:${w.s/mx*100}%"></i></span><em class="num">${Math.round(w.s/60)}분</em></div>`).join('');
+  const fl=['','가뿐','적당','힘듦'];
+  $('log').innerHTML=R.length?R.map(r=>{const pace=r.km?fmt(r.sec/r.km)+' /km':'';const ty=r.plan?r.plan.replace('-','주차 ')+'일':r.type==='free'?'자유 달리기':'직접 추가';
+    return `<li><span class="t">${esc(r.d.slice(5).replace('-','/'))} · ${esc(ty)}</span><span class="r num">${fmt(r.sec)}${r.km?' · '+esc(r.km)+'km':''}</span><span class="m">${esc([fl[r.feel]||'',pace,r.memo||''].filter(Boolean).join(' · '))}</span>${r.route?`<span class="rtw">${routeSvg(r.route,'rt')}</span>`:''}<button data-del="${r.id}">삭제</button></li>`}).join(''):'<li class="empty">아직 기록이 없어요. 첫 달리기를 시작해 보세요!</li>';
+}
+function renderPlan(){
+  $('weeks').innerHTML=PLAN.map(([r,k,n],i)=>{const w=i+1,c=[1,2,3].filter(d=>S.done.includes(w+'-'+d)).length;
+    return `<div class="wk"><h4><span>${w}주차</span><span class="num" style="color:var(--mut);font-weight:500">${c}/3</span></h4><p>${k?`달리기 ${r}분 + 걷기 ${k}분 × ${n}회`:`쉬지 않고 ${r}분 달리기`} (총 달리기 ${r*n}분)</p><div class="days">${[1,2,3].map(d=>`<button data-w="${w}" data-d="${d}" class="${S.done.includes(w+'-'+d)?'done':''}">${d}일</button>`).join('')}</div></div>`}).join('');
+}
+function renderAll(){$('m-plan-s').textContent=`${pick[0]}주차 ${pick[1]}일`;renderLog();renderPlan();if(!run){drawSegs();render()}}
+
+// events
+['run','log','plan'].forEach(t=>$('t-'+t).addEventListener('click',()=>{['run','log','plan'].forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t});window.scrollTo(0,0)}));
+$('m-plan').addEventListener('click',()=>setMode('plan'));
+$('m-free').addEventListener('click',()=>setMode('free'));
+$('go').addEventListener('click',start);
+$('end').addEventListener('click',()=>finish(false));
+$('feel').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setFeel(+b.dataset.v)});
+$('sh-ok').addEventListener('click',commit);
+$('sh-x').addEventListener('click',()=>{pend=null;$('sheet').hidden=true});
+$('add').addEventListener('click',()=>openSheet(true));
+$('log').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
+  if(b.dataset.sure){S.runs=S.runs.filter(r=>r.id!==+b.dataset.del);save();renderLog();toast('삭제했어요')}else{b.dataset.sure=1;b.textContent='한 번 더 누르면 삭제'}});
+$('weeks').addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(!b||run)return;
+  pick=[+b.dataset.w,+b.dataset.d];segs=segsFor(pick[0]);setMode('plan');$('t-run').click();renderAll();toast(`${pick[0]}주차 ${pick[1]}일을 선택했어요`)});
+renderAll();
+}
+</script>
+</body>
+</html>
